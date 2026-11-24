@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: blnk
+    ports: ["5433:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  
+  redis:
+    image: redis:7.2
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  
+  blnk-server:
+    image: ghcr.io/blnkfinance/blnk:0.15.7
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["blnk migrate up && exec blnk start"]
+    ports: ["5001:5001"]
+    volumes:
+      - ./infra/blnk/blnk.json:/blnk.json:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: on-failure
+
+  blnk-worker:
+    image: ghcr.io/blnkfinance/blnk:0.15.7
+    entrypoint: ["blnk", "workers"]
+    volumes:
+      - ./infra/blnk/blnk.json:/blnk.json:ro
+    depends_on:
+      - blnk-server
+    restart: on-failure
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: postgres
+      KC_DB_PASSWORD: postgres
+      KC_HEALTH_ENABLED: "true"
+    ports: ["8080:8080"]
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  switch:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/switch
+      BLNK_URL: http://blnk-server:5001
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres: { condition: service_healthy }
+      blnk-server: { condition: service_started }
+      keycloak: { condition: service_started }
+    restart: on-failure
+
+volumes:
+  pg_data:

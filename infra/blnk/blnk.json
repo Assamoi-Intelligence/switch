@@ -1,0 +1,8 @@
+{
+    "project_name": "switch",
+    "data_source": {
+        "dns": "postgres://postgres:postgres@postgres:5432/blnk?sslmode=disable"
+    },
+    "redis": { "dns": "redis:6379" },
+    "server": { "dns": "5001"}
+}

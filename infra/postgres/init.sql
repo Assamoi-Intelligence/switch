@@ -1,0 +1,2 @@
+CREATE DATABASE switch;
+CREATE DATABASE keycloak;

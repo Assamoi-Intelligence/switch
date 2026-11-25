@@ -1,0 +1,158 @@
+{
+  "realm": "switch",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+
+  "roles": {
+    "realm": [
+      { "name": "ops-viewer", "description": "Consultation back-office" },
+      { "name": "settlement-operator", "description": "Clôture des cycles" },
+      { "name": "auditor", "description": "Lecture du journal d'audit" }
+    ],
+    "client": {
+      "switch-api": [
+        { "name": "payments:send", "description": "Émettre un paiement" },
+        { "name": "payments:cancel", "description": "Annuler un paiement" },
+        { "name": "payments:read", "description": "Consulter ses paiements" }
+      ]
+    }
+  },
+
+  "clients": [
+    {
+      "clientId": "switch-api",
+      "name": "Switch (resource server)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "switch-api-dev-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "participant-wave",
+      "name": "Wave (simulé)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "wave-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-switch-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "switch-api", "access.token.claim": "true", "id.token.claim": "false" }
+        }
+      ]
+    },
+    {
+      "clientId": "participant-orange",
+      "name": "Orange Money (simulé)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "orange-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-switch-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "switch-api", "access.token.claim": "true", "id.token.claim": "false" }
+        }
+      ]
+    },
+    {
+      "clientId": "participant-ecobank",
+      "name": "Ecobank (simulé)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "ecobank-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-switch-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "switch-api", "access.token.claim": "true", "id.token.claim": "false" }
+        }
+      ]
+    },
+    {
+      "clientId": "backoffice",
+      "name": "Back-office",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["+"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "audience-switch-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "switch-api", "access.token.claim": "true", "id.token.claim": "false" }
+        }
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "service-account-participant-wave",
+      "enabled": true,
+      "serviceAccountClientId": "participant-wave",
+      "clientRoles": { "switch-api": ["payments:send", "payments:cancel", "payments:read"] }
+    },
+    {
+      "username": "service-account-participant-orange",
+      "enabled": true,
+      "serviceAccountClientId": "participant-orange",
+      "clientRoles": { "switch-api": ["payments:send", "payments:cancel", "payments:read"] }
+    },
+    {
+      "username": "service-account-participant-ecobank",
+      "enabled": true,
+      "serviceAccountClientId": "participant-ecobank",
+      "clientRoles": { "switch-api": ["payments:send", "payments:read"] }
+    },
+    {
+      "username": "alice.ops",
+      "enabled": true,
+      "email": "alice@switch.local",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Ops",
+      "credentials": [{ "type": "password", "value": "alice", "temporary": false }],
+      "realmRoles": ["ops-viewer"]
+    },
+    {
+      "username": "bob.settlement",
+      "enabled": true,
+      "email": "bob@switch.local",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Settlement",
+      "credentials": [{ "type": "password", "value": "bob", "temporary": false }],
+      "realmRoles": ["ops-viewer", "settlement-operator"]
+    },
+    {
+      "username": "carla.audit",
+      "enabled": true,
+      "email": "carla@switch.local",
+      "emailVerified": true,
+      "firstName": "Carla",
+      "lastName": "Audit",
+      "credentials": [{ "type": "password", "value": "carla", "temporary": false }],
+      "realmRoles": ["auditor"]
+    }
+  ]
+}

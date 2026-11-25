@@ -55,6 +55,8 @@ services:
       KC_DB_USERNAME: postgres
       KC_DB_PASSWORD: postgres
       KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports: ["8080:8080"]
     volumes:
       - ./infra/keycloak:/opt/keycloak/data/import:ro
@@ -69,6 +71,11 @@ services:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/switch
       BLNK_URL: http://blnk-server:5001
       REDIS_URL: redis://redis:6379
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/switch
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080/realms/switch
+      KEYCLOAK_AUDIENCE: switch-api
+      KEYCLOAK_INTROSPECTION_CLIENT_ID: switch-api
+      KEYCLOAK_INTROSPECTION_CLIENT_SECRET: switch-api-dev-secret
     depends_on:
       postgres: { condition: service_healthy }
       blnk-server: { condition: service_started }

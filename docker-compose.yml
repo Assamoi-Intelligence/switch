@@ -76,6 +76,7 @@ services:
       KEYCLOAK_AUDIENCE: switch-api
       KEYCLOAK_INTROSPECTION_CLIENT_ID: switch-api
       KEYCLOAK_INTROSPECTION_CLIENT_SECRET: switch-api-dev-secret
+      INITIAL_EXPOSURE_LIMITS: '{"wave":50000,"orange":1000000,"ecobank":500000}'
     depends_on:
       postgres: { condition: service_healthy }
       blnk-server: { condition: service_started }

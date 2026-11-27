@@ -1,0 +1,1 @@
+ALTER TABLE participants ADD COLUMN blnk_identity_id TEXT UNIQUE;

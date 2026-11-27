@@ -4,5 +4,6 @@
         "dns": "postgres://postgres:postgres@postgres:5432/blnk?sslmode=disable"
     },
     "redis": { "dns": "redis:6379" },
-    "server": { "dns": "5001"}
+    "server": { "dns": "5001"},
+    "transaction": { "lock_wait_timeout": 30 }
 }

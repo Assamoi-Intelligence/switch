@@ -14,7 +14,7 @@ export class DatabaseModule implements OnApplicationShutdown {
 
     constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-    async onApplicationShutdown(signal?: string) {
+    async onApplicationShutdown() {
         await this.pool.end();      
     }
 }

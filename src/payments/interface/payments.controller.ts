@@ -8,13 +8,16 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers
 import type { Principal } from "src/shared/auth/principal";
 import { CreatePaymentDto } from "./create-payment.dto";
 import * as express from 'express';
-import { toPaymentResponse } from "./payment.response";
+import { ApiBearerAuth, ApiHeader, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { PaymentResponse, toPaymentResponse } from "./payment.response";
 import { toHttpError } from "./payment-http-errors";
 
 const IDEMPOTENCY_KEY_FORMAT = /^[A-Za-z0-9_.:-]{8,100}$/;
 
 type ParticipantPrincipal = Extract<Principal, { kind: 'participant' }>;
 
+@ApiTags('payments')
+@ApiBearerAuth()
 @Controller('payments')
 export class PaymentsController {
     constructor(
@@ -26,6 +29,12 @@ export class PaymentsController {
 
     @Post()
     @RequirePermission('payments:send')
+    @ApiHeader({ name: 'Idempotency-Key', required: true, description: '8 à 100 caractères, unique par paiement' })
+    @ApiResponse({ status: 201, type: PaymentResponse, description: 'Paiement accepté ou refusé (voir status)' })
+    @ApiResponse({ status: 202, type: PaymentResponse, description: 'Issue du ledger inconnue, paiement PENDING' })
+    @ApiResponse({ status: 200, type: PaymentResponse, description: 'Rejeu : paiement d’origine (Idempotent-Replayed: true)' })
+    @ApiResponse({ status: 409, description: 'IDEMPOTENCY_KEY_REUSED' })
+    @ApiResponse({ status: 422, description: 'Règle métier violée' })
     async create(
         @CurrentPrincipal() principal: Principal,
         @Headers('idempotency-key') idempotencyKey: string | undefined,
@@ -53,6 +62,9 @@ export class PaymentsController {
 
     @Get(':reference')
     @RequirePermission('payments:read')
+    @ApiResponse({ status: 200, type: PaymentResponse })
+    @ApiResponse({ status: 403, description: 'NOT_PAYMENT_PARTY' })
+    @ApiResponse({ status: 404, description: 'PAYMENT_NOT_FOUND' })
     async get(@CurrentPrincipal() principal: Principal, @Param('reference') reference: string) {
         const participant = requireParticipant(principal);
         try {
@@ -64,6 +76,10 @@ export class PaymentsController {
 
     @Post(':reference/cancel')
     @RequirePermission('payments:cancel')
+    @ApiResponse({ status: 200, type: PaymentResponse, description: 'Paiement annulé' })
+    @ApiResponse({ status: 202, type: PaymentResponse, description: 'Annulation en cours (CANCELLING)' })
+    @ApiResponse({ status: 403, description: 'NOT_PAYMENT_PARTY' })
+    @ApiResponse({ status: 409, description: 'PAYMENT_NOT_CANCELLABLE, CYCLE_CLOSED, CANCELLATION_EXCEEDS_RECEIVER_LIMIT' })
     async cancel(
         @CurrentPrincipal() principal: Principal,
         @Param('reference') reference: string,

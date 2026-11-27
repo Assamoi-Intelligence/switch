@@ -12,7 +12,6 @@ import { IS_PUBLIC, REQUIRED_PERMISSION, REQUIRED_ROLE } from './decorators';
 import { ParticipantDirectory } from './participant-directory';
 import { Principal } from './principal';
 import { KeycloakClaims, TokenVerifier } from './token-verifier';
-import { Observable } from 'rxjs';
 
 const BACKOFFICE_CLIENT_ID = 'backoffice';
 const RESOURCE_SERVER_CLIENT_ID = 'switch-api';

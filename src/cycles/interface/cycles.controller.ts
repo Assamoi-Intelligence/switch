@@ -4,7 +4,10 @@ import type { Principal } from '../../shared/auth/principal';
 import { CloseCycle } from '../application/close-cycle.usecase';
 import { GetSettlementFile } from '../application/get-settlement-file.query';
 import { toHttpError } from './cycle-http-errors';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('cycles (back-office)')
+@ApiBearerAuth()
 @Controller('ops/cycles')
 export class CyclesController {
   constructor(

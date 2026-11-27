@@ -16,8 +16,12 @@ import { PaymentsController } from './interface/payments.controller';
 import { ReconcilePendingScheduler } from './interface/reconcile-pending.scheduler';
 import { ReconcilePendingPayments } from './application/reconcile-pending-payments';
 import { PgPaymentRepository } from './infrastructure/pg-paymentrepository';
+import { AuthModule } from '../shared/auth/auth.module';
+import { GetPayment } from './application/get-payment.query';
+import { CancelPayment } from './application/cancel-payment.usecase';
 
 @Module({
+    imports: [AuthModule],
     controllers: [PaymentsController],
     providers: [
         { provide: PAYMENT_REPOSITORY, useClass: PgPaymentRepository },
@@ -35,6 +39,17 @@ import { PgPaymentRepository } from './infrastructure/pg-paymentrepository';
         inject: [PAYMENT_REPOSITORY, LEDGER],
         useFactory: (payments: PaymentRepository, ledger: LedgerPort) =>
             new ReconcilePendingPayments(payments, ledger),
+        },
+        {
+            provide: GetPayment,
+            inject: [PAYMENT_REPOSITORY],
+            useFactory: (payments: PaymentRepository) => new GetPayment(payments),
+        },
+        {
+            provide: CancelPayment,
+            inject: [PAYMENT_REPOSITORY, LEDGER, EXPOSURE_LIMITS],
+            useFactory: (payments: PaymentRepository, ledger: LedgerPort, limits: ExposureLimitPort) =>
+                new CancelPayment(payments, ledger, limits),
         },
         ReconcilePendingScheduler,
     ],

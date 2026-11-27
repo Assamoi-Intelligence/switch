@@ -21,11 +21,25 @@ export type InsertPendingResult =
   | { kind: 'unknown_receiver' }
   | { kind: 'no_open_cycle' };
 
+export type StartCancellationResult =
+  | { kind: 'started'; payment: Payment }
+  | { kind: 'cycle_not_open' }
+  | { kind: 'status_changed'; payment: Payment };
+
 export interface PaymentRepository {
     insertPending(payment: NewPayment): Promise<InsertPendingResult>;
     markAccepted(id: string, ledgerTransactionId: string): Promise<Payment>;
     markRejected(id: string, reason: RejectionReason): Promise<Payment>;
     findStalePending(olderThanMs: number, limit: number): Promise<Payment[]>;
+    findByReference(reference: string): Promise<Payment | null>;
+    startCancellation(payment: Payment): Promise<StartCancellationResult>;
+    completeCancellation(id: string, reversalTransactionId: string): Promise<Payment>;
+    abortCancellation(id: string): Promise<Payment>;
+    findStaleCancelling(olderThanMs: number, limit: number): Promise<Payment[]>;
+}
+
+export function reversalReference(paymentId: string): string {
+    return `CXL-${paymentId}`;
 }
 
 export type LedgerLookup =

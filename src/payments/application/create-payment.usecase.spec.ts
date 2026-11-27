@@ -1,57 +1,7 @@
-import { Payment, PaymentRuleViolation, RejectionReason } from '../domain/payment';
+import { PaymentRuleViolation } from '../domain/payment';
 import { CreatePayment, IdempotencyConflictError, NoOpenCycleError } from './create-payment.usecase';
-import {
-  InsertPendingResult,
-  LedgerLookup,
-  LedgerPort,
-  LedgerUnavailableError,
-  NewPayment,
-  PaymentRepository,
-  TransferCommand,
-  TransferResult,
-} from './ports';
-
-class InMemoryPayments implements PaymentRepository {
-  readonly rows = new Map<string, Payment>();
-  openCycleId: number | null = 1;
-
-  insertPending(p: NewPayment): Promise<InsertPendingResult> {
-    const existing = [...this.rows.values()].find(
-      (r) => r.senderId === p.senderId && r.idempotencyKey === p.idempotencyKey,
-    );
-    if (existing) return Promise.resolve({ kind: 'duplicate', existing });
-    if (this.openCycleId === null) return Promise.resolve({ kind: 'no_open_cycle' });
-
-    const payment: Payment = {
-      ...p,
-      cycleId: this.openCycleId,
-      status: 'PENDING',
-      rejectionReason: null,
-      ledgerTransactionId: null,
-      createdAt: new Date(),
-    };
-    this.rows.set(p.id, payment);
-    return Promise.resolve({ kind: 'created', payment });
-  }
-
-  markAccepted(id: string, ledgerTransactionId: string): Promise<Payment> {
-    return Promise.resolve(this.update(id, { status: 'ACCEPTED', ledgerTransactionId }));
-  }
-
-  markRejected(id: string, reason: RejectionReason): Promise<Payment> {
-    return Promise.resolve(this.update(id, { status: 'REJECTED', rejectionReason: reason }));
-  }
-
-  private update(id: string, patch: Partial<Payment>): Payment {
-    const updated = { ...this.rows.get(id)!, ...patch };
-    this.rows.set(id, updated);
-    return updated;
-  }
-
-  findStalePending(): Promise<Payment[]> {
-    return Promise.resolve([...this.rows.values()].filter((p) => p.status === 'PENDING'));
-  }
-}
+import { LedgerLookup, LedgerPort, LedgerUnavailableError, TransferCommand, TransferResult } from './ports';
+import { InMemoryPayments } from './testing/in-memory-payments';
 
 class FakeLedger implements LedgerPort {
   readonly calls: TransferCommand[] = [];

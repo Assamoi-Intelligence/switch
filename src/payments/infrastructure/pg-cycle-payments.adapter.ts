@@ -10,7 +10,7 @@ export class PgCyclePaymentsAdapter implements CyclePayments {
 
     async countPending(cycleId: number): Promise<number> {
         const { rows } = await this.pool.query<{ n: number }>(
-            `SELECT count(*)::int AS n FROM payments WHERE cycle_id = $1 AND status = 'PENDING'`,
+            `SELECT count(*)::int AS n FROM payments WHERE cycle_id = $1 AND status IN ('PENDING', 'CANCELLING')`,
             [cycleId],
         );
         return rows[0].n;

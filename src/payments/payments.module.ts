@@ -1,23 +1,43 @@
-import { Module } from "@nestjs/common";
-import { PaymentsController } from "./interface/payments.controller";
-import { EXPOSURE_LIMIT, ExposureLimitPort, LEDGER, LedgerPort, PAYMENT_REPOSITORY, PaymentRepository } from "./application/ports";
-import { PgPaymentRepository } from "./infrastructure/pg-paymentrepository";
-import { BlnkLedgerAdapter } from "./infrastructure/blnk-ledger.adapter";
-import { BlnkExposureLimits } from "./infrastructure/blnk-exposure-limits";
-import { CreatePayment } from "./application/create-payment.usecase";
+import { Module } from '@nestjs/common';
+import { CYCLE_PAYMENTS } from '../cycles/application/ports';
+import { CreatePayment } from './application/create-payment.usecase';
+import {
+  EXPOSURE_LIMITS,
+  ExposureLimitPort,
+  LEDGER,
+  LedgerPort,
+  PAYMENT_REPOSITORY,
+  PaymentRepository,
+} from './application/ports';
+import { BlnkExposureLimits } from './infrastructure/blnk-exposure-limits';
+import { BlnkLedgerAdapter } from './infrastructure/blnk-ledger.adapter';
+import { PgCyclePaymentsAdapter } from './infrastructure/pg-cycle-payments.adapter';
+import { PaymentsController } from './interface/payments.controller';
+import { ReconcilePendingScheduler } from './interface/reconcile-pending.scheduler';
+import { ReconcilePendingPayments } from './application/reconcile-pending-payments';
+import { PgPaymentRepository } from './infrastructure/pg-paymentrepository';
 
 @Module({
     controllers: [PaymentsController],
     providers: [
         { provide: PAYMENT_REPOSITORY, useClass: PgPaymentRepository },
         { provide: LEDGER, useClass: BlnkLedgerAdapter },
-        { provide: EXPOSURE_LIMIT, useClass: BlnkExposureLimits },
-        { 
-            provide: CreatePayment, 
-            inject: [PAYMENT_REPOSITORY, LEDGER, EXPOSURE_LIMIT], 
+        { provide: EXPOSURE_LIMITS, useClass: BlnkExposureLimits },
+        { provide: CYCLE_PAYMENTS, useClass: PgCyclePaymentsAdapter },
+        {
+            provide: CreatePayment,
+            inject: [PAYMENT_REPOSITORY, LEDGER, EXPOSURE_LIMITS],
             useFactory: (payments: PaymentRepository, ledger: LedgerPort, limits: ExposureLimitPort) =>
                 new CreatePayment(payments, ledger, limits),
-        }
-    ]
+            },
+        {
+        provide: ReconcilePendingPayments,
+        inject: [PAYMENT_REPOSITORY, LEDGER],
+        useFactory: (payments: PaymentRepository, ledger: LedgerPort) =>
+            new ReconcilePendingPayments(payments, ledger),
+        },
+        ReconcilePendingScheduler,
+    ],
+    exports: [CYCLE_PAYMENTS],
 })
-export class PaymentsModule  {}
+export class PaymentsModule {}

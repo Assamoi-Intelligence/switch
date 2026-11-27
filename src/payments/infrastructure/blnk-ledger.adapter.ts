@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BlnkClient, BlnkResponse, blnkErrorMessage } from '../../shared/ledger/blnk.client';
 import { positionIndicator } from '../../shared/ledger/position';
-import { LedgerPort, LedgerUnavailableError, TransferCommand, TransferResult } from '../application/ports';
+import { LedgerLookup, LedgerPort, LedgerUnavailableError, TransferCommand, TransferResult } from '../application/ports';
 const XOF_PRECISION = 1;
 
 interface BlnkTransaction {
@@ -38,9 +38,8 @@ export class BlnkLedgerAdapter implements LedgerPort {
     }
 
     private async resolveExisting(reference: string): Promise<TransferResult> {
-        const response = await this.call('GET', `/transactions/reference/${encodeURIComponent(reference)}`);
-        const txn = response.body as BlnkTransaction | null;
-        if (response.status === 200 && txn?.status === 'APPLIED') return {outcome: "APPLIED", transactionId: txn.transaction_id};
+        const found = await this.findByReference(reference);
+        if (found.status === 'APPLIED') return { outcome: 'APPLIED', transactionId: found.transactionId };
         throw new LedgerUnavailableError(`Cannot resolve existing transaction ${reference}`);
     }
 
@@ -50,5 +49,13 @@ export class BlnkLedgerAdapter implements LedgerPort {
         }catch (error) {
             throw new LedgerUnavailableError(`Blnk unreachable: ${(error as Error).message}`)
         }
+    }
+
+    async findByReference(reference: string): Promise<LedgerLookup> {
+        const response = await this.call('GET', `/transactions/reference/${encodeURIComponent(reference)}`);
+        if (response.status === 404) return { status: 'NOT_FOUND' };
+        if (response.status !== 200) throw new LedgerUnavailableError(`Transaction lookup failed: ${response.status} ${blnkErrorMessage(response.body)}`);
+        const txn = response.body as BlnkTransaction;
+        return txn.status === "APPLIED" ? { status: 'APPLIED', transactionId: txn.transaction_id } : { status: 'OTHER', ledgerStatus: txn.status };
     }
 }

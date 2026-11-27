@@ -2,7 +2,7 @@ import { Currency, Payment, RejectionReason } from "../domain/payment";
 
 export const PAYMENT_REPOSITORY = Symbol('PAYMENT_REPOSITORY');
 export const LEDGER = Symbol("LEDGER");
-export const EXPOSURE_LIMIT = Symbol("EXPOSURE_LIMITS");
+export const EXPOSURE_LIMITS = Symbol("EXPOSURE_LIMITS");
 
 export interface NewPayment {
   id: string;
@@ -25,7 +25,13 @@ export interface PaymentRepository {
     insertPending(payment: NewPayment): Promise<InsertPendingResult>;
     markAccepted(id: string, ledgerTransactionId: string): Promise<Payment>;
     markRejected(id: string, reason: RejectionReason): Promise<Payment>;
+    findStalePending(olderThanMs: number, limit: number): Promise<Payment[]>;
 }
+
+export type LedgerLookup =
+  | { status: 'APPLIED'; transactionId: string }
+  | { status: 'NOT_FOUND' }
+  | { status: 'OTHER'; ledgerStatus: string };
 
 export interface TransferCommand {
     reference: string, 
@@ -44,6 +50,7 @@ export type TransferResult =
 
 export interface LedgerPort {
   transfer(command: TransferCommand): Promise<TransferResult>;
+  findByReference(reference: string): Promise<LedgerLookup>;
 }
 
 export interface ExposureLimitPort {

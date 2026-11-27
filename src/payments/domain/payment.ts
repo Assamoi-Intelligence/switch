@@ -2,7 +2,7 @@ export const SUPPORTED_CURRENCIES = ['XOF'] as const;
 export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
 
 export type PaymentStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'SETTLED';
-export type RejectionReason = 'EXPOSURE_LIMIT_EXCEEDED' | 'LEDGER_BUSY';
+export type RejectionReason = 'EXPOSURE_LIMIT_EXCEEDED' | 'LEDGER_BUSY' | 'LEDGER_UNAVAILABLE';
 
 export interface Payment {
     id: string,

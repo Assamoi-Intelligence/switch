@@ -2,6 +2,7 @@ import { Payment, PaymentRuleViolation, RejectionReason } from '../domain/paymen
 import { CreatePayment, IdempotencyConflictError, NoOpenCycleError } from './create-payment.usecase';
 import {
   InsertPendingResult,
+  LedgerLookup,
   LedgerPort,
   LedgerUnavailableError,
   NewPayment,
@@ -46,6 +47,10 @@ class InMemoryPayments implements PaymentRepository {
     this.rows.set(id, updated);
     return updated;
   }
+
+  findStalePending(): Promise<Payment[]> {
+    return Promise.resolve([...this.rows.values()].filter((p) => p.status === 'PENDING'));
+  }
 }
 
 class FakeLedger implements LedgerPort {
@@ -55,6 +60,10 @@ class FakeLedger implements LedgerPort {
   transfer(cmd: TransferCommand): Promise<TransferResult> {
     this.calls.push(cmd);
     return this.next instanceof Error ? Promise.reject(this.next) : Promise.resolve(this.next);
+  }
+
+  findByReference(): Promise<LedgerLookup> {
+    return Promise.resolve({ status: 'NOT_FOUND' });
   }
 }
 

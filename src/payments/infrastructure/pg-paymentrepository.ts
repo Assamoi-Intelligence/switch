@@ -22,34 +22,51 @@ interface PaymentRow {
   created_at: Date;
 }
 
+const MAX_INSERT_ATTEMPTS = 3;
+
 @Injectable()
 export class PgPaymentRepository implements PaymentRepository {
     constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
     async insertPending(p: NewPayment): Promise<InsertPendingResult> {
-        let rows: PaymentRow[];
-        try {
-            ({rows} = await this.pool.query<PaymentRow>(
+        for (let attempt = 1; attempt <= MAX_INSERT_ATTEMPTS; attempt++) {
+            let rows: PaymentRow[];
+            try {
+                ({ rows } = await this.pool.query<PaymentRow>(
                 `INSERT INTO payments
-                (id, reference, sender_id, receiver_id, amount, currency, cycle_id, status, idempotency_key, request_hash)
+                    (id, reference, sender_id, receiver_id, amount, currency, cycle_id, status, idempotency_key, request_hash)
                 SELECT $1::uuid, $2, $3, $4, $5::bigint, $6, c.id, 'PENDING', $7, $8
                 FROM cycles c
                 WHERE c.status = 'OPEN'
                 FOR SHARE OF c
                 ON CONFLICT (sender_id, idempotency_key) DO NOTHING
                 RETURNING *`,
-                [p.id, p.reference, p.senderId, p.receiverId, p.amount, p.currency, p.idempotencyKey, p.requestHash]
-            ));
-        } catch (error) {
-            if ((error as { code?: string }).code === FOREIGN_KEY_VIOLATION) return { kind: 'unknown_receiver' };
-            throw error;
+                [p.id, p.reference, p.senderId, p.receiverId, p.amount, p.currency, p.idempotencyKey, p.requestHash],
+                ));
+            } catch (err) {
+                if ((err as { code?: string }).code === FOREIGN_KEY_VIOLATION) return { kind: 'unknown_receiver' };
+                throw err;
+            }
+            if (rows[0]) return { kind: 'created', payment: toPayment(rows[0]) };
+
+            const existing = await this.pool.query<PaymentRow>(
+                'SELECT * FROM payments WHERE sender_id = $1 AND idempotency_key = $2',
+                [p.senderId, p.idempotencyKey],
+            );
+            if (existing.rows[0]) return { kind: 'duplicate', existing: toPayment(existing.rows[0]) };
         }
-        if (rows[0]) return { kind: 'created', payment: toPayment(rows[0]) };
-        const existing = await this.pool.query<PaymentRow>(
-            'SELECT * FROM payments WHERE sender_id = $1 AND idempotency_key = $2',
-            [p.senderId, p.idempotencyKey]
+        return { kind: 'no_open_cycle' };
+    }
+
+    async findStalePending(olderThanMs: number, limit: number): Promise<Payment[]> {
+        const {rows} = await this.pool.query<PaymentRow>(
+            `SELECT * FROM payments
+             WHERE status = 'PENDING' AND created_at < now() - ($1::int * interval '1 millisecond')
+             ORDER BY created_at
+             LIMIT $2`,
+            [olderThanMs, limit]
         );
-        return existing.rows[0] ? { kind: 'duplicate', existing: toPayment(existing.rows[0]) } : { kind: 'no_open_cycle' };
+        return rows.map(toPayment);
     }
     
     markAccepted(id: string, ledgerTransactionId: string): Promise<Payment> {
